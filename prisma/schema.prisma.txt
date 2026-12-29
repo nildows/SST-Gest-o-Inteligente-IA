@@ -1,0 +1,479 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// 🏢 EMPRESAS
+model Empresa {
+  id                String     @id @default(uuid())
+  razaoSocial       String
+  nomeFantasia      String?
+  cnpj              String     @unique
+  endereco          String?
+  bairro            String?
+  cidade            String?
+  uf                String?
+  cep               String?
+  telefone          String?
+  email             String?
+  logo              String?
+  ativa             Boolean    @default(true)
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  unidades          Unidade[]
+  usuarios          Usuario[]
+  setores           Setor[]
+  trabalhadores     Trabalhador[]
+  inspecoes         Inspecao[]
+  riscos            Risco[]
+  acidentes         Acidente[]
+  epis              EPI[]
+  treinamentos      Treinamento[]
+  documentos        Documento[]
+  relatorios        Relatorio[]
+}
+
+// 🏭 UNIDADES / FILIAIS
+model Unidade {
+  id                String     @id @default(uuid())
+  empresaId         String
+  nome              String
+  endereco          String?
+  bairro            String?
+  cidade            String?
+  uf                String?
+  cep               String?
+  telefone          String?
+  ativa             Boolean    @default(true)
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  empresa           Empresa    @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  setores           Setor[]
+  trabalhadores     Trabalhador[]
+  inspecoes         Inspecao[]
+  riscos            Risco[]
+  acidentes         Acidente[]
+  epis              EPI[]
+  treinamentos      Treinamento[]
+  documentos        Documento[]
+  relatorios        Relatorio[]
+}
+
+// 👤 USUÁRIOS (Sistema)
+model Usuario {
+  id                String     @id @default(uuid())
+  empresaId         String?
+  unidadeId         String?
+  nome              String
+  email             String     @unique
+  senha             String
+  perfil            PerfilUsuario
+  telefone          String?
+  avatar            String?
+  ativo             Boolean    @default(true)
+  mfaSecret         String?
+  mfaAtivado        Boolean    @default(false)
+  ultimoAcesso      DateTime?
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  empresa           Empresa?   @relation(fields: [empresaId], references: [id], onDelete: SetNull)
+  unidade           Unidade?   @relation(fields: [unidadeId], references: [id], onDelete: SetNull)
+  auditorias        Auditoria[]
+}
+
+enum PerfilUsuario {
+  ADMIN
+  ENGENHEIRO
+  TECNICO
+  SUPERVISOR
+  COLABORADOR
+}
+
+// 👷 TRABALHADORES / COLABORADORES
+model Trabalhador {
+  id                String     @id @default(uuid())
+  empresaId         String
+  unidadeId         String
+  setorId           String?
+  nome              String
+  cpf               String?
+  funcao            String?
+  cargo             String?
+  dataAdmissao      DateTime?
+  dataNascimento    DateTime?
+  email             String?
+  telefone          String?
+  ativo             Boolean    @default(true)
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  empresa           Empresa    @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  unidade           Unidade    @relation(fields: [unidadeId], references: [id], onDelete: Cascade)
+  setor             Setor?     @relation(fields: [setorId], references: [id], onDelete: SetNull)
+  episEntregues     EPIEntrega[]
+  treinamentosRealizados TreinamentoRealizado[]
+}
+
+// 📂 SETORES / DEPARTAMENTOS
+model Setor {
+  id                String     @id @default(uuid())
+  empresaId         String
+  unidadeId         String
+  nome              String
+  descricao         String?
+  responsavelId     String?
+  ativo             Boolean    @default(true)
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  empresa           Empresa    @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  unidade           Unidade    @relation(fields: [unidadeId], references: [id], onDelete: Cascade)
+  trabalhadores     Trabalhador[]
+  inspecoes         Inspecao[]
+  riscos            Risco[]
+  acidentes         Acidente[]
+}
+
+// ✅ INSPEÇÕES
+model Inspecao {
+  id                String     @id @default(uuid())
+  codigo            String     @unique
+  empresaId         String
+  unidadeId         String
+  setorId           String?
+  tipoInspecaoId    String
+  responsavelId     String
+  local             String?
+  dataInspecao      DateTime
+  horaInspecao      String?
+  status            StatusInspecao
+  observacoes       String?
+  concluidaEm       DateTime?
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  empresa           Empresa    @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  unidade           Unidade    @relation(fields: [unidadeId], references: [id], onDelete: Cascade)
+  setor             Setor?     @relation(fields: [setorId], references: [id], onDelete: SetNull)
+  responsavel       Usuario    @relation(fields: [responsavelId], references: [id], onDelete: Restrict)
+  tipoInspecao      TipoInspecao @relation(fields: [tipoInspecaoId], references: [id], onDelete: Restrict)
+  itens             ItemInspecao[]
+  evidencias        Evidencia[]
+  naoConformidades  NaoConformidade[]
+  planoAcoes        PlanoAcao[]
+  relatorios        Relatorio[]
+}
+
+enum StatusInspecao {
+  RASCUNHO
+  EM_ANDAMENTO
+  CONCLUIDA
+  ENCERRADA
+}
+
+// 📋 TIPOS DE INSPEÇÃO (RI-001 até RI-030 + Personalizadas)
+model TipoInspecao {
+  id                String     @id @default(uuid())
+  codigo            String     @unique
+  nome              String
+  descricao         String?
+  modeloChecklistId String?
+  ativo             Boolean    @default(true)
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  inspecoes         Inspecao[]
+}
+
+// 📑 CHECKLISTS / MODELOS
+model ModeloChecklist {
+  id                String     @id @default(uuid())
+  nome              String
+  descricao         String?
+  tipoInspecaoId    String?
+  itens             ItemChecklist[]
+  ativo             Boolean    @default(true)
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+}
+
+model ItemChecklist {
+  id                String     @id @default(uuid())
+  modeloChecklistId String
+  ordem             Int
+  pergunta          String
+  tipoResposta      TipoResposta
+  obrigatorio       Boolean    @default(false)
+  opcoes            String?    // JSON com opções quando for MULTIPLA_ESCOLHA
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  modeloChecklist   ModeloChecklist @relation(fields: [modeloChecklistId], references: [id], onDelete: Cascade)
+}
+
+enum TipoResposta {
+  SIM_NAO
+  SIM_NAO_NAO_APLICA
+  MULTIPLA_ESCOLHA
+  TEXTO_LIVRE
+  NUMERICA
+}
+
+// 📝 RESPOSTAS DA INSPEÇÃO
+model ItemInspecao {
+  id                String     @id @default(uuid())
+  inspecaoId        String
+  itemChecklistId   String?
+  pergunta          String
+  resposta          String?
+  observacao        String?
+  conforme          Boolean?
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  inspecao          Inspecao   @relation(fields: [inspecaoId], references: [id], onDelete: Cascade)
+}
+
+// 📸 EVIDÊNCIAS (Fotos, anexos)
+model Evidencia {
+  id                String     @id @default(uuid())
+  inspecaoId        String?
+  riscoId           String?
+  acidenteId        String?
+  planoAcaoId       String?
+  documentoId       String?
+  caminhoArquivo    String
+  nomeOriginal      String
+  tipoArquivo       String
+  tamanho           Int
+  descricao         String?
+  dataCaptura       DateTime?
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  inspecao          Inspecao?  @relation(fields: [inspecaoId], references: [id], onDelete: Cascade)
+  risco             Risco?     @relation(fields: [riscoId], references: [id], onDelete: Cascade)
+  acidente          Acidente?  @relation(fields: [acidenteId], references: [id], onDelete: Cascade)
+  planoAcao         PlanoAcao? @relation(fields: [planoAcaoId], references: [id], onDelete: Cascade)
+  documento         Documento? @relation(fields: [documentoId], references: [id], onDelete: Cascade)
+}
+
+// ⚠️ RISCOS OCUPACIONAIS
+model Risco {
+  id                String     @id @default(uuid())
+  empresaId         String
+  unidadeId         String
+  setorId           String?
+  inspecaoId        String?
+  perigo            String
+  descricao         String?
+  fonte             String?
+  probabilidade     Int?       // 1 a 5
+  severidade        Int?       // 1 a 5
+  nivelRisco        NivelRisco?
+  medidasPreventivas String?
+  status            StatusRisco
+  responsavelId     String?
+  prazo             DateTime?
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  empresa           Empresa    @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  unidade           Unidade    @relation(fields: [unidadeId], references: [id], onDelete: Cascade)
+  setor             Setor?     @relation(fields: [setorId], references: [id], onDelete: SetNull)
+  inspecao          Inspecao?  @relation(fields: [inspecaoId], references: [id], onDelete: SetNull)
+  responsavel       Usuario?   @relation(fields: [responsavelId], references: [id], onDelete: SetNull)
+  evidencias        Evidencia[]
+  planoAcoes        PlanoAcao[]
+}
+
+enum NivelRisco {
+  BAIXO
+  MEDIO
+  ALTO
+  CRITICO
+}
+
+enum StatusRisco {
+  IDENTIFICADO
+  EM_TRATAMENTO
+  CONTROLADO
+  ELIMINADO
+}
+
+// ❌ NÃO CONFORMIDADES
+model NaoConformidade {
+  id                String     @id @default(uuid())
+  inspecaoId        String
+  descricao         String
+  criterio          String?    // Base legal / NR
+  gravidade         GravidadeNaoConformidade
+  responsavelId     String?
+  prazo             DateTime?
+  status            StatusNaoConformidade
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  inspecao          Inspecao   @relation(fields: [inspecaoId], references: [id], onDelete: Cascade)
+  responsavel       Usuario?   @relation(fields: [responsavelId], references: [id], onDelete: SetNull)
+  planoAcoes        PlanoAcao[]
+}
+
+enum GravidadeNaoConformidade {
+  LEVE
+  MEDIA
+  GRAVE
+  GRAVISSIMA
+}
+
+enum StatusNaoConformidade {
+  IDENTIFICADA
+  EM_CORRECAO
+  CORRIGIDA
+  VERIFICADA
+}
+
+// 📋 PLANOS DE AÇÃO
+model PlanoAcao {
+  id                String     @id @default(uuid())
+  codigo            String     @unique
+  inspecaoId        String?
+  riscoId           String?
+  naoConformidadeId String?
+  acao              String
+  tipoAcao          TipoAcao
+  responsavelId     String
+  prazo             DateTime
+  status            StatusPlanoAcao
+  observacoes       String?
+  concluidaEm       DateTime?
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  inspecao          Inspecao?  @relation(fields: [inspecaoId], references: [id], onDelete: SetNull)
+  risco             Risco?     @relation(fields: [riscoId], references: [id], onDelete: SetNull)
+  naoConformidade   NaoConformidade? @relation(fields: [naoConformidadeId], references: [id], onDelete: SetNull)
+  responsavel       Usuario    @relation(fields: [responsavelId], references: [id], onDelete: Restrict)
+  evidencias        Evidencia[]
+}
+
+enum TipoAcao {
+  PREVENTIVA
+  CORRETIVA
+}
+
+enum StatusPlanoAcao {
+  PENDENTE
+  EM_EXECUCAO
+  CONCLUIDA
+  ATRASADA
+  CANCELADA
+}
+
+// 🚨 ACIDENTES E INCIDENTES
+model Acidente {
+  id                String     @id @default(uuid())
+  codigo            String     @unique
+  empresaId         String
+  unidadeId         String
+  setorId           String?
+  tipoOcorrencia    TipoOcorrencia
+  dataOcorrencia    DateTime
+  horaOcorrencia    String?
+  local             String?
+  descricao         String
+  causaRaiz         String?
+  catEmitida        Boolean    @default(false)
+  numeroCAT         String?
+  status            StatusAcidente
+  investigadorId    String?
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  empresa           Empresa    @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  unidade           Unidade    @relation(fields: [unidadeId], references: [id], onDelete: Cascade)
+  setor             Setor?     @relation(fields: [setorId], references: [id], onDelete: SetNull)
+  investigador      Usuario?   @relation(fields: [investigadorId], references: [id], onDelete: SetNull)
+  vitimas           Vitima[]
+  evidencias        Evidencia[]
+  planoAcoes        PlanoAcao[]
+}
+
+enum TipoOcorrencia {
+  ACIDENTE_COM_LESao
+  ACIDENTE_SEM_LESao
+  INCIDENTE
+  DOENCA_OCUPACIONAL
+}
+
+enum StatusAcidente {
+  REGISTRADO
+  EM_INVESTIGACAO
+  INVESTIGADO
+  ENCERRADO
+}
+
+model Vitima {
+  id                String     @id @default(uuid())
+  acidenteId        String
+  trabalhadorId     String?
+  nome              String
+  tipoLesao         String?
+  parteCorpo        String?
+  gravidade         GravidadeLesao?
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  acidente          Acidente   @relation(fields: [acidenteId], references: [id], onDelete: Cascade)
+  trabalhador       Trabalhador? @relation(fields: [trabalhadorId], references: [id], onDelete: SetNull)
+}
+
+enum GravidadeLesao {
+  LEVE
+  MODERADA
+  GRAVE
+  FATAL
+}
+
+// 🛡️ EPI / EPC
+model EPI {
+  id                String     @id @default(uuid())
+  empresaId         String
+  unidadeId         String
+  nome              String
+  descricao         String?
+  ca                String?
+  fabricante        String?
+  validade          DateTime?
+  estoqueAtual      Int        @default(0)
+  estoqueMinimo     Int        @default(1)
+  ativo             Boolean    @default(true)
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  empresa           Empresa    @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  unidade           Unidade    @relation(fields: [unidadeId], references: [id], onDelete: Cascade)
+  entregas          EPIEntrega[]
+}
+
+model EPIEntrega {
+  id                String     @id @default(uuid())
+  epiId             String
+  trabalhadorId     String
+  quantidade       Int
+  dataEntrega       DateTime
+  dataDevolucao     DateTime?
+  condicaoEntrega   String?
+  condicaoDevolucao String?
+  observacoes       String?
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  epi               EPI        @relation(fields: [epiId], references: [id], onDelete: Cascade)
